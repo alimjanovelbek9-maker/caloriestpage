@@ -3,10 +3,12 @@ import { readFile } from 'node:fs/promises'
 import { join, extname, resolve, sep } from 'node:path'
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { createRemoteJWKSet, errors as joseErrors, jwtVerify } from 'jose'
 import { recommendedTargetWeight, targets } from '../shared/nutrition.js'
 
-const { GEMINI_API_KEY = '', GEMINI_MODEL = 'gemini-3-flash-preview', PORT = 8787, DB_PATH = './data.db', TELEGRAM_CLIENT_ID = '' } = process.env
+const { GEMINI_API_KEY = '', GEMINI_MODEL = 'gemini-3-flash-preview', PORT = 8787, DB_PATH = './data.db' } = process.env
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || ''
+const ADMIN_PASSWORD_SALT = randomBytes(16)
+const ADMIN_PASSWORD_HASH = ADMIN_PASSWORD.length >= 8 ? scryptSync(ADMIN_PASSWORD, ADMIN_PASSWORD_SALT, 64) : null
 const SITE = (process.env.SITE_URL || `http://localhost:${PORT}`).replace(/\/$/, '')
 const DIST = resolve('dist')
 
@@ -14,21 +16,26 @@ const db = new DatabaseSync(DB_PATH)
 db.exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, email TEXT UNIQUE, salt TEXT, hash TEXT, profile TEXT, plan TEXT, verified INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, expires INTEGER);
-CREATE TABLE IF NOT EXISTS auth_identities(provider TEXT NOT NULL, provider_user_id TEXT NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY(provider,provider_user_id), UNIQUE(provider,user_id), FOREIGN KEY(user_id) REFERENCES users(id));
-CREATE TABLE IF NOT EXISTS telegram_nonces(nonce_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS meals(id INTEGER PRIMARY KEY, user_id INTEGER, date TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS days(user_id INTEGER, date TEXT, water INTEGER DEFAULT 0, steps INTEGER DEFAULT 0, PRIMARY KEY(user_id,date));`)
-if (!db.prepare('PRAGMA table_info(users)').all().some(column => column.name === 'verified')) {
-  db.exec('ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 1')
+const userColumns = db.prepare('PRAGMA table_info(users)').all().map(column => column.name)
+for (const [name, definition] of [
+  ['verified', 'INTEGER NOT NULL DEFAULT 1'],
+  ['display_name', 'TEXT'],
+  ['first_name', 'TEXT'],
+  ['last_name', 'TEXT'],
+  ['city', 'TEXT'],
+  ['phone', 'TEXT'],
+  ['created_at', 'INTEGER']
+]) {
+  if (!userColumns.includes(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${definition}`)
 }
-if (!db.prepare('PRAGMA table_info(users)').all().some(column => column.name === 'display_name')) {
-  db.exec('ALTER TABLE users ADD COLUMN display_name TEXT')
-}
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_phone_unique ON users(phone)')
 
 const sha = s => createHash('sha256').update(s).digest('hex')
 const fail = (status, code) => Object.assign(new Error(code), { status, code })
 const hits = new Map()
-const telegramJwks = createRemoteJWKSet(new URL('https://oauth.telegram.org/.well-known/jwks.json'))
 function limit(key, max, ms) {
   const now = Date.now(), list = (hits.get(key) || []).filter(t => now - t < ms)
   if (list.length >= max) throw fail(429, 'too_many')
@@ -51,6 +58,12 @@ function auth(req) {
   const u = t && db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').get(sha(t), Date.now())
   if (!u) throw fail(401, 'unauthorized')
   return { ...u, tokenHash: sha(t) }
+}
+function adminAuth(req) {
+  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '')
+  const session = token && db.prepare('SELECT token FROM admin_sessions WHERE token=? AND expires>?').get(sha(token), Date.now())
+  if (!session) throw fail(401, 'unauthorized')
+  return { tokenHash: sha(token) }
 }
 
 async function gemini(parts) {
@@ -94,6 +107,14 @@ const LANG = {
 }
 const str = v => String(v ?? '').slice(0, 200)
 const arr = v => (Array.isArray(v) ? v : [])
+function normalizePhone(value) {
+  let phone = String(value ?? '').trim().replace(/[^\d+]/g, '')
+  if (phone.startsWith('00')) phone = '+' + phone.slice(2)
+  if (/^\d{9}$/.test(phone)) phone = '+998' + phone
+  else if (/^998\d{9}$/.test(phone)) phone = '+' + phone
+  else if (/^\d{8,15}$/.test(phone)) phone = '+' + phone
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : ''
+}
 function cleanFood(f) {
   return {
     name: str(f.name), grams: Math.round(num(f.grams, 1, 5000)), kcal: Math.round(num(f.kcal, 0, 10000)),
@@ -106,65 +127,67 @@ function cleanFood(f) {
 async function api(req, path, url) {
   const m = req.method, ip = req.socket.remoteAddress
   const b = m === 'GET' ? {} : await body(req)
-  if (m === 'GET' && path === '/auth/telegram/config') {
-    if (!/^\d+$/.test(TELEGRAM_CLIENT_ID)) throw fail(503, 'telegram_not_configured')
-    return { clientId: TELEGRAM_CLIENT_ID }
+  if (m === 'POST' && path === '/admin/login') {
+    limit('admin-login:' + ip, 5, 15 * 60e3)
+    if (!ADMIN_PASSWORD_HASH) throw fail(503, 'admin_not_configured')
+    const password = typeof b.password === 'string' && b.password.length <= 200 ? b.password : ''
+    const candidateHash = scryptSync(password, ADMIN_PASSWORD_SALT, 64)
+    if (!timingSafeEqual(candidateHash, ADMIN_PASSWORD_HASH)) throw fail(401, 'wrong')
+    db.prepare('DELETE FROM admin_sessions WHERE expires<=?').run(Date.now())
+    const token = randomBytes(32).toString('hex')
+    db.prepare('INSERT INTO admin_sessions VALUES(?,?)').run(sha(token), Date.now() + 8 * 60 * 60e3)
+    return { token }
   }
-  if (m === 'POST' && path === '/auth/telegram/nonce') {
-    if (!/^\d+$/.test(TELEGRAM_CLIENT_ID)) throw fail(503, 'telegram_not_configured')
-    limit('telegram-nonce' + ip, 10, 6e5)
-    db.prepare('DELETE FROM telegram_nonces WHERE expires<=?').run(Date.now())
-    const nonce = randomBytes(32).toString('base64url')
-    db.prepare('INSERT INTO telegram_nonces VALUES(?,?)').run(sha(nonce), Date.now() + 5 * 60e3)
-    return { nonce }
+  if (path === '/admin/logout' && m === 'POST') {
+    const admin = adminAuth(req)
+    db.prepare('DELETE FROM admin_sessions WHERE token=?').run(admin.tokenHash)
+    return {}
   }
-  if (m === 'POST' && path === '/auth/telegram/login') {
-    if (!/^\d+$/.test(TELEGRAM_CLIENT_ID)) throw fail(503, 'telegram_not_configured')
-    limit('telegram-login' + ip, 10, 6e5)
-    const idToken = typeof b.idToken === 'string' && b.idToken.length <= 12000 ? b.idToken : ''
-    const nonce = typeof b.nonce === 'string' && b.nonce.length <= 128 ? b.nonce : ''
-    if (!idToken || !nonce) throw fail(400, 'telegram_invalid')
-    let payload
-    try {
-      ({ payload } = await jwtVerify(idToken, telegramJwks, {
-        issuer: 'https://oauth.telegram.org',
-        audience: TELEGRAM_CLIENT_ID,
-        algorithms: ['RS256'],
-        requiredClaims: ['sub', 'iat', 'exp', 'nonce'],
-        maxTokenAge: '5m'
+  if (path === '/admin/users' && m === 'GET') {
+    adminAuth(req)
+    const total = db.prepare('SELECT COUNT(*) AS count FROM users').get().count
+    const phoneAccounts = db.prepare("SELECT COUNT(*) AS count FROM users WHERE phone IS NOT NULL AND phone != ''").get().count
+    const users = db.prepare('SELECT id,first_name,last_name,city,phone,display_name,created_at FROM users ORDER BY id DESC').all()
+    return {
+      total,
+      phoneAccounts,
+      users: users.map(user => ({
+        id: user.id,
+        firstName: user.first_name || user.display_name || '',
+        lastName: user.last_name || '',
+        city: user.city || '',
+        phone: user.phone || '',
+        createdAt: user.created_at
       }))
-    } catch (error) {
-      if (error instanceof joseErrors.JOSEError) throw fail(401, 'telegram_invalid')
-      if (error instanceof TypeError) throw fail(503, 'telegram_unavailable')
-      throw error
     }
-    if (payload.nonce !== nonce || typeof payload.sub !== 'string' || !payload.sub) throw fail(401, 'telegram_invalid')
-    const nonceRow = db.prepare('DELETE FROM telegram_nonces WHERE nonce_hash=? AND expires>? RETURNING nonce_hash').get(sha(nonce), Date.now())
-    if (!nonceRow) throw fail(401, 'telegram_nonce_expired')
-
-    let identity = db.prepare('SELECT user_id FROM auth_identities WHERE provider=? AND provider_user_id=?').get('telegram', payload.sub)
-    if (!identity) {
-      const displayName = str(payload.name || payload.preferred_username || 'Telegram user')
-      const result = db.prepare('INSERT INTO users(email,salt,hash,display_name,verified) VALUES(NULL,NULL,NULL,?,0)').run(displayName)
-      const userId = Number(result.lastInsertRowid)
-      db.prepare('INSERT INTO auth_identities VALUES(?,?,?)').run('telegram', payload.sub, userId)
-      identity = { user_id: userId }
-    }
-    return newSession(identity.user_id)
   }
   if (m === 'POST' && (path === '/register' || path === '/login')) {
     limit('auth' + ip, 20, 6e5)
-    const email = String(b.email || '').trim().toLowerCase(), pass = String(b.password || '')
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || pass.length < 6 || pass.length > 200) throw fail(400, 'invalid')
-    const u = db.prepare('SELECT * FROM users WHERE email=?').get(email)
     if (path === '/register') {
-      if (u) throw fail(409, 'exists')
+      const firstName = String(b.firstName || '').trim(), lastName = String(b.lastName || '').trim()
+      const city = String(b.city || '').trim(), phone = normalizePhone(b.phone)
+      const pass = typeof b.password === 'string' ? b.password : ''
+      const confirmPassword = typeof b.confirmPassword === 'string' ? b.confirmPassword : ''
+      if (!firstName || firstName.length > 80 || !lastName || lastName.length > 80 || !city || city.length > 100 ||
+        !phone || pass.length < 8 || pass.length > 200 || pass !== confirmPassword) throw fail(400, 'invalid')
       const salt = randomBytes(16).toString('hex')
-      const r = db.prepare('INSERT INTO users(email,salt,hash,verified) VALUES(?,?,?,1)').run(email, salt, scryptSync(pass, salt, 64).toString('hex'))
-      return newSession(Number(r.lastInsertRowid))
+      const r = db.prepare(`INSERT INTO users(email,salt,hash,first_name,last_name,city,phone,created_at,verified)
+        VALUES(NULL,?,?,?,?,?,?,?,1) ON CONFLICT(phone) DO NOTHING RETURNING id`).get(
+        salt, scryptSync(pass, salt, 64).toString('hex'), firstName, lastName, city, phone, Date.now()
+      )
+      if (!r) throw fail(409, 'exists')
+      return newSession(Number(r.id))
     }
-    limit('login' + email, 10, 6e5)
-    if (!u || !timingSafeEqual(Buffer.from(u.hash, 'hex'), scryptSync(pass, u.salt, 64))) throw fail(401, 'wrong')
+    const identifier = String(b.identifier || b.phone || b.email || '').trim()
+    const email = identifier.includes('@') ? identifier.toLowerCase() : ''
+    const phone = email ? '' : normalizePhone(identifier)
+    const pass = typeof b.password === 'string' ? b.password : ''
+    if ((!email && !phone) || pass.length < 1 || pass.length > 200) throw fail(400, 'invalid')
+    const u = email
+      ? db.prepare('SELECT * FROM users WHERE email=?').get(email)
+      : db.prepare('SELECT * FROM users WHERE phone=?').get(phone)
+    limit('login:' + (email || phone), 10, 6e5)
+    if (!u?.hash || !u.salt || !timingSafeEqual(Buffer.from(u.hash, 'hex'), scryptSync(pass, u.salt, 64))) throw fail(401, 'wrong')
     return newSession(u.id)
   }
   const u = auth(req)
@@ -175,7 +198,16 @@ async function api(req, path, url) {
     if (!isDate(date)) throw fail(400, 'bad_request')
     const meals = db.prepare('SELECT * FROM meals WHERE user_id=? ORDER BY date DESC,id DESC LIMIT 500').all(u.id).map(r => ({ ...JSON.parse(r.data), id: r.id, date: r.date }))
     const days = db.prepare('SELECT date,water,steps FROM days WHERE user_id=? ORDER BY date DESC LIMIT 90').all(u.id)
-    return { email: u.email, name: u.display_name, profile, plan: u.plan ? JSON.parse(u.plan) : null, meals, days }
+    return {
+      email: u.email,
+      name: [u.first_name, u.last_name].filter(Boolean).join(' ') || u.display_name,
+      phone: u.phone,
+      city: u.city,
+      profile,
+      plan: u.plan ? JSON.parse(u.plan) : null,
+      meals,
+      days
+    }
   }
   if (path === '/profile' && m === 'PUT') {
     const age = num(b.age, 13, 100), weight = num(b.weight, 30, 250)
@@ -249,7 +281,7 @@ http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x'), p = url.pathname
     if (p.startsWith('/api/')) return send(200, 'application/json', JSON.stringify(await api(req, p.slice(4), url)))
-    if (p === '/robots.txt') return send(200, 'text/plain', `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${SITE}/sitemap.xml\n`)
+    if (p === '/robots.txt') return send(200, 'text/plain', `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nSitemap: ${SITE}/sitemap.xml\n`)
     if (p === '/sitemap.xml') return send(200, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(PAGES).map(k => `<url><loc>${SITE}${k}</loc></url>`).join('')}</urlset>`)
     const file = resolve(join(DIST, p))
     if (extname(p) && file.startsWith(DIST + sep)) {
@@ -263,7 +295,7 @@ http.createServer(async (req, res) => {
       .replace(/(<meta property="og:title" content=")[^"]*(" \/>)/, (_, start, end) => start + safeTitle + end)
       .replace(/(<meta property="og:description" content=")[^"]*(" \/>)/, (_, start, end) => start + safeDesc + end)
       .replaceAll('__TITLE__', safeTitle).replaceAll('__DESC__', safeDesc).replaceAll('__URL__', SITE + (PAGES[p] ? p : '/')).replaceAll('__SITE__', SITE)
-    send(PAGES[p] || p === '/app' ? 200 : 404, TYPES['.html'], html)
+    send(PAGES[p] || p === '/app' || p === '/admin' ? 200 : 404, TYPES['.html'], html)
   } catch (e) {
     if (!e.status) console.error(e)
     send(e.status || 500, 'application/json', JSON.stringify({ error: e.code && e.status ? e.code : 'server' }))

@@ -247,10 +247,8 @@ main.landing::after { right: -180px; bottom: 40px; background: #b7efd1; animatio
 .landing-primary:hover span { transform: translateX(4px) }
 .or-divider { display: flex; align-items: center; gap: 12px; margin: 12px 0; color: var(--muted); font-size: 9px }
 .or-divider::before, .or-divider::after { height: 1px; flex: 1; background: var(--line); content: "" }
-.email-login { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; border: 1px solid #9ed9b3; background: var(--soft); color: var(--text); font-size: 12px }
-.email-login span { color: var(--green); font-size: 16px }
-.telegram-login { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; border: 0; background: #229ed9; color: #fff; font-size: 12px }
-.telegram-login span { font-size: 16px }
+.phone-login { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; border: 1px solid #9ed9b3; background: var(--soft); color: var(--text); font-size: 12px }
+.phone-login span { color: var(--green); font-size: 16px }
 .terms-note { margin: 17px 0 0; color: var(--muted); font-size: 9px; text-align: center }
 main.auth-page { max-width: 460px; padding-top: 20px }
 .auth-page .landing-header { margin-bottom: 30px }
@@ -262,6 +260,31 @@ main.auth-page { max-width: 460px; padding-top: 20px }
 .auth-card label { display: block; margin: 12px 0; color: var(--muted); font-size: 11px; font-weight: 650 }
 .auth-card input { margin-top: 6px; padding: 13px 15px; border-radius: 14px }
 .auth-card .terms-note { margin-bottom: 0 }
+main.admin-page { width: min(100%, 1080px); max-width: 1080px; padding: 24px clamp(16px, 4vw, 42px) 48px }
+.admin-header { margin-bottom: 38px }
+.admin-header .brand span { padding: 4px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--green2); font-size: 9px; letter-spacing: .8px }
+.admin-header .btn { width: auto; margin: 0; padding: 9px 16px; font-size: 11px }
+.admin-title-row { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 18px }
+.admin-title-row h1 { margin: 4px 0 0 }
+.admin-title-row .btn { width: auto; margin: 0; padding: 10px 16px; font-size: 11px }
+.admin-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px }
+.admin-stat { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 12px; padding: 19px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: var(--shadow) }
+.admin-stat > span { grid-row: span 2; display: grid; width: 42px; height: 42px; place-items: center; border-radius: 14px; background: var(--soft); color: var(--green2); font-size: 18px }
+.admin-stat small { color: var(--muted); font-size: 11px }
+.admin-stat strong { font-size: 25px; line-height: 1.15 }
+.admin-users { overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: var(--shadow) }
+.admin-users-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--line) }
+.admin-users-heading h2 { margin: 0 }
+.admin-users-heading p { margin: 4px 0 0 }
+.admin-users-heading input { width: min(100%, 310px); margin: 0; border-radius: 12px }
+.admin-table-wrap { overflow-x: auto }
+.admin-table-wrap table { width: 100%; border-collapse: collapse; text-align: left }
+.admin-table-wrap th, .admin-table-wrap td { padding: 13px 18px; border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap }
+.admin-table-wrap th { color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: .4px }
+.admin-table-wrap tr:last-child td { border-bottom: 0 }
+.admin-empty { padding: 34px !important; color: var(--muted); text-align: center }
+.admin-login { margin: 10vh auto 0 }
+.admin-login .section-icon { margin-bottom: 12px }
 main.onboarding { display: flex; max-width: 480px; flex-direction: column; padding: 16px 20px max(22px, env(safe-area-inset-bottom)) }
 .onboarding header { margin-bottom: 12px }
 .onboarding-progress { display: grid; gap: 8px; margin: 4px 2px 16px }
@@ -325,4 +348,15 @@ html[dir=rtl] .quick-link { text-align: right }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important }
   .landing-hero, .feature-preview, .landing-cta, .auth-card, .sparkle, .landing-primary::after, main.landing::before, main.landing::after { animation: none !important }
+}
+@media (max-width: 620px) {
+  main.admin-page { padding-top: 16px }
+  .admin-header { margin-bottom: 27px }
+  .admin-stats { gap: 8px }
+  .admin-stat { padding: 13px 10px; gap: 2px 8px }
+  .admin-stat > span { width: 34px; height: 34px }
+  .admin-stat strong { font-size: 21px }
+  .admin-users-heading { align-items: stretch; flex-direction: column; padding: 15px }
+  .admin-users-heading input { width: 100% }
+  .admin-table-wrap th, .admin-table-wrap td { padding: 11px 13px }
 }

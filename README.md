@@ -3,12 +3,14 @@
 Kerak: Node.js 22.13 yoki yangiroq.
 
 ## Kompyuterda ishga tushirish
-1. AI ovqat skaneri va reja tuzish uchun `.env` faylida `GEMINI_API_KEY` ni kiriting. Login va ro'yxatdan o'tish uchun email provider kerak emas.
+1. AI ovqat skaneri va reja tuzish uchun `.env` faylida `GEMINI_API_KEY` ni kiriting. Ro'yxatdan o'tishda ism, familiya, shahar, telefon va parol so'raladi; parol tasdiqlash uchun qayta kiritiladi va bazada faqat scrypt xeshi saqlanadi.
    (Fayl bo'lmasa, `.env.example` dan nusxa olib, `.env` deb nomlang.)
-   Telegram login uchun @BotFather'da bot yarating, **Login Widget** ichida `http://127.0.0.1:5173/` manzilini Allowed URLs ro'yxatiga qo'shing va `TELEGRAM_CLIENT_ID` ni `.env` ga kiriting. Production domenini ham Allowed URLs'ga qo'shing. Client ID ochiq bo'lishi mumkin; ID token serverda tekshiriladi.
+   Admin panel parolini `ADMIN_PASSWORD` sifatida `.env` ga kiriting (kamida 8 belgi). Uni kodga yoki GitHub'ga joylamang; ommaviy saytda kuchli, taxmin qilish qiyin parol ishlating.
 2. `npm install`
 3. `npm run dev` starts both the React app and API -> http://localhost:5173
 4. For production mode: `npm run build`, then `npm start` -> http://localhost:8787
+
+Admin panel `/admin` manzilida. U ro'yxatdan o'tgan foydalanuvchilarning ism-familiyasi, telefoni, shahri va sanasini ko'rsatadi. Foydalanuvchi parollari ham, ularning xeshlari ham admin panelda ko'rsatilmaydi.
 
 `npm run dev:server` can still be used separately when needed.
 After changing `GEMINI_API_KEY` or `GEMINI_MODEL`, restart the API server. Food-scan and calorie targets are estimates; review scan results before saving. The supplied Android package is downloadable at `/caloriest-ai.apk`.
@@ -19,7 +21,7 @@ Ilova ilk bor ruscha va qorong'i mavzuda ochiladi. Boshlash tugmasi 16 til tanlo
 Node server va doimiy disk kerak (VPS, yoki Render/Railway + disk/volume).
 Oddiy statik yoki PHP/FTP hosting va Lovable bu serverni ishga tushirmaydi.
 - Build: `npm install && npm run build`; Start: `npm start`
-- O'zgaruvchilar: GEMINI_API_KEY, GEMINI_MODEL,
+- O'zgaruvchilar: GEMINI_API_KEY, GEMINI_MODEL, ADMIN_PASSWORD (kamida 8 belgi),
   SITE_URL (https://domeningiz), DB_PATH (doimiy diskda, masalan /data/data.db)
 - HTTPS shart (kamera va shagomer uchun).
 - Render'da doimiy disk ulang va `DB_PATH` ni disk ichidagi faylga sozlang; aks holda deployda akkauntlar va tarix yo'qolishi mumkin.
@@ -29,5 +31,5 @@ Oddiy statik yoki PHP/FTP hosting va Lovable bu serverni ishga tushirmaydi.
 Google Search Console'ga domenni qo'shing va `/sitemap.xml` ni yuboring. 1-o'rin kafolatlanmaydi.
 
 ## Hozircha yo'q
-Google orqali kirish, Premium to'lov, admin panel,
+Google orqali kirish, Premium to'lov,
 32 tildan faqat uz/ru/en, alohida Privacy/Terms sahifalari.

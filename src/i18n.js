@@ -6,7 +6,8 @@ tagline|Сканируйте еду камерой и получайте кал�
 start|Начать|Boshlash|Get started
 register|Регистрация|Ro'yxatdan o'tish|Register
 login|Вход в аккаунт|Akkauntga kirish|Log in
-password|Пароль, минимум 6 символов|Parol, kamida 6 belgi|Password, at least 6 characters
+password|Пароль, минимум 8 символов|Parol, kamida 8 belgi|Password, at least 8 characters
+passwordMin|Пароль (не менее 8 символов)|Parol (kamida 8 belgi)|Password (at least 8 characters)
 estimate|Оценки ИИ могут быть неточными, проверяйте перед записью.|AI hisoblari noto'g'ri bo'lishi mumkin, saqlashdan oldin tekshiring.|AI nutrition estimates may be inaccurate. Check them before saving.
 about|Расскажите о себе|O'zingiz haqingizda|About you
 body|Параметры тела|Tana o'lchovlari|Body measurements
@@ -70,9 +71,9 @@ manual|Добавить вручную|Qo'lda qo'shish|Add manually
 nosensor|Датчик движения недоступен.|Harakat datchigi mavjud emas.|Motion sensor unavailable.
 generate|Создать план с ИИ|AI bilan reja tuzish|Generate AI plan
 logout|Выйти|Chiqish|Log out
-exists|Этот email уже зарегистрирован.|Bu email ro'yxatdan o'tgan.|This email is already registered.
-wrong|Неверный email или пароль.|Email yoki parol xato.|Wrong email or password.
-invalid|Проверьте email и пароль.|Email va parolni tekshiring.|Check email and password.
+exists|Этот телефон уже зарегистрирован.|Bu telefon raqami ro'yxatdan o'tgan.|This phone number is already registered.
+wrong|Неверный телефон/email или пароль.|Telefon/email yoki parol xato.|Wrong phone/email or password.
+invalid|Проверьте поля и совпадение паролей.|Maydonlarni va parollar mosligini tekshiring.|Check the fields and make sure the passwords match.
 no_key|Добавьте GEMINI_API_KEY в .env и перезапустите сервер.|.env fayliga GEMINI_API_KEY qo'shing va serverni qayta ishga tushiring.|Set GEMINI_API_KEY in .env and restart the API server.
 ai_error|ИИ вернул некорректный результат. Повторите попытку; если ошибка сохраняется, проверьте настройки Gemini.|AI noto'g'ri javob qaytardi. Qayta urinib ko'ring; xato davom etsa, Gemini sozlamalarini tekshiring.|AI returned an invalid result. Retry; if it persists, check the Gemini configuration.
 ai_limit|Лимит Gemini исчерпан.|Gemini limiti tugadi.|Gemini quota reached.
@@ -81,6 +82,7 @@ bad_image|Выберите фото в формате JPG, PNG или WebP.|JPG,
 image_read_error|Не удалось прочитать фото. Попробуйте другое изображение.|Rasmni o'qib bo'lmadi. Boshqa rasmni tanlang.|Could not read the photo. Try a different image.
 too_large|Фото слишком большое. Выберите другое изображение.|Rasm juda katta. Boshqa rasmni tanlang.|The image is too large. Choose a smaller one.
 too_many|Слишком много попыток, подождите.|Urinishlar ko'p, biroz kuting.|Too many attempts, please wait.
+api_unavailable|Не удалось подключиться к серверу.|Serverga ulanib bo'lmadi.|Could not connect to the server.
 server|Что-то пошло не так.|Nimadir xato ketdi.|Something went wrong.`
 rows += `
 loading|Загрузка...|Yuklanmoqda...|Loading...`
@@ -131,15 +133,40 @@ ai_unavailable|Не удалось подключиться к Gemini. Пров�
 aiNutrition|ИИ-питание|AI ovqatlanish|AI Nutrition
 vitaminsShort|ВИТАМИНЫ|VITAMIN|VITAMINS
 or|ИЛИ|YOKI|OR
-loginEmail|Войти через Email|Email orqali kirish|Log in with email
+loginPhone|Войти по номеру телефона|Telefon raqami bilan kirish|Log in with phone
 termsNote|Продолжая, вы соглашаетесь с условиями использования.|Davom etish orqali foydalanish shartlariga rozilik bildirasiz.|By continuing, you agree to the terms of use.
-registerHint|Создайте аккаунт с помощью email и пароля.|Email va parol bilan yangi akkaunt yarating.|Create an account with your email and password.
-loginHint|Войдите в сохранённый аккаунт.|Saqlangan akkauntingizga kiring.|Log in to your saved account.
+registerHint|Создайте аккаунт с именем, городом, телефоном и паролем.|Ism, shahar, telefon va parol bilan akkaunt yarating.|Create an account with your name, city, phone, and password.
+loginHint|Войдите по номеру телефона и паролю.|Telefon raqami va parol bilan kiring.|Log in with your phone number and password.
 alreadyAccount|Уже есть аккаунт?|Akkauntingiz bormi?|Already have an account?
 noAccount|Ещё нет аккаунта?|Hali akkauntingiz yo'qmi?|Don't have an account yet?
-emailLabel|Электронная почта|Email manzili|Email address
+firstName|Имя|Ism|First name
+lastName|Фамилия|Familiya|Last name
+cityLabel|Город|Shahar|City
+selectCity|Выберите город|Shaharni tanlang|Choose a city
+otherCity|Другой город|Boshqa shahar|Other city
+phoneLabel|Номер телефона|Telefon raqami|Phone number
+phoneLoginLabel|Телефон или email старого аккаунта|Telefon yoki eski akkaunt emaili|Phone or legacy account email
+confirmPassword|Повторите пароль|Parolni qayta kiriting|Confirm password
+registrationDataNote|Имя, город и телефон будут сохранены для вашего аккаунта. Пароль хранится только в защищённом виде.|Ism, shahar va telefon akkauntingiz uchun saqlanadi. Parol faqat himoyalangan xesh ko'rinishida saqlanadi.|Your name, city, and phone are stored for your account. Your password is stored only as a secure hash.
 passwordLabel|Пароль|Parol|Password
-providerlessAuth|Подтверждение по почте не требуется.|Email orqali tasdiqlash talab qilinmaydi.|No email provider or verification email is required.
+legacyEmailHint|Старые аккаунты можно открыть, указав прежний email.|Eski akkauntga avvalgi emailingiz bilan kiring.|Existing accounts can still sign in using their previous email.
+adminTitle|Панель администратора|Admin paneli|Admin panel
+adminHint|Войдите с паролем, настроенным на сервере.|Serverda sozlangan admin paroli bilan kiring.|Sign in with the password configured on the server.
+adminPassword|Пароль администратора|Admin paroli|Admin password
+adminLogin|Войти в панель|Panelga kirish|Open dashboard
+adminLogout|Выйти|Chiqish|Sign out
+adminOverview|ОБЗОР|UMUMIY KO'RINISH|OVERVIEW
+registeredUsers|Всего аккаунтов|Jami akkauntlar|Total accounts
+phoneAccounts|Аккаунты с телефоном|Telefonli akkauntlar|Phone accounts
+userDirectory|Пользователи|Foydalanuvchilar|Users
+userDirectoryHint|Пароли и их хеши здесь не отображаются.|Parollar va ularning xeshlari bu yerda ko'rsatilmaydi.|Passwords and password hashes are never shown here.
+searchUsers|Поиск по имени, телефону или городу|Ism, telefon yoki shahar bo'yicha qidirish|Search by name, phone, or city
+registeredAt|Дата регистрации|Ro'yxatdan o'tgan sana|Registered
+unknown|Не указано|Ko'rsatilmagan|Not available
+noUsers|Пользователей пока нет.|Hozircha foydalanuvchilar yo'q.|No users yet.
+noSearchResults|Ничего не найдено.|Hech narsa topilmadi.|No matches found.
+refresh|Обновить|Yangilash|Refresh
+admin_not_configured|Задайте ADMIN_PASSWORD длиной не менее 8 символов в .env и перезапустите сервер.|.env faylida kamida 8 belgili ADMIN_PASSWORD belgilang va serverni qayta ishga tushiring.|Set an ADMIN_PASSWORD of at least 8 characters in .env and restart the server.
 step|ШАГ|BOSQICH|STEP
 personalSetup|ПЕРСОНАЛЬНАЯ НАСТРОЙКА|SHAXSIY SOZLASH|PERSONAL SETUP
 onboardingHint0|Это поможет рассчитать ваши ориентиры питания.|Bu sizning ovqatlanish me'yorlaringizni hisoblashga yordam beradi.|This helps estimate your nutrition targets.
@@ -172,13 +199,6 @@ minorGoalNotice|До 18 лет цель не меняет калорийност
 minorGoalOptionHint|Эта цель не меняет расчёт питания до консультации врача.|Shifokor bilan maslahatlashmaguncha, bu maqsad ovqatlanish hisobini o'zgartirmaydi.|This goal will not change nutrition targets without a clinician's guidance.
 theme|Тема оформления|Mavzu|Theme
 delete|Удалить|O'chirish|Delete`
-rows += `
-telegramLogin|Продолжить через Telegram|Telegram orqali davom etish|Continue with Telegram
-telegram_not_configured|Вход через Telegram не настроен. Добавьте Client ID в .env.|Telegram orqali kirish sozlanmagan. .env fayliga Client ID qo'shing.|Telegram login is not configured. Add the Client ID to .env.
-telegram_cancelled|Вход через Telegram отменён.|Telegram orqali kirish bekor qilindi.|Telegram login was cancelled.
-telegram_invalid|Не удалось подтвердить аккаунт Telegram. Попробуйте ещё раз.|Telegram akkauntini tasdiqlab bo'lmadi. Qayta urinib ko'ring.|Could not verify the Telegram account. Please try again.
-telegram_nonce_expired|Срок входа через Telegram истёк. Попробуйте ещё раз.|Telegram orqali kirish vaqti tugadi. Qayta urinib ko'ring.|Telegram login expired. Please try again.
-telegram_unavailable|Сервис входа Telegram временно недоступен.|Telegram orqali kirish xizmati vaqtincha ishlamayapti.|Telegram login is temporarily unavailable.`
 export const dict = { ...extraTranslations, ru: {}, uz: {}, en: {} }
 for (const line of rows.trim().split('\n')) { const [k, ru, uz, en] = line.split('|'); dict.ru[k] = ru; dict.uz[k] = uz; dict.en[k] = en }
 export const locales = [

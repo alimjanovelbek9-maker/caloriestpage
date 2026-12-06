@@ -7,6 +7,10 @@ const store = {
   get: k => { try { return localStorage.getItem(k) } catch { return null } },
   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} }
 }
+const adminStore = {
+  get: () => { try { return sessionStorage.getItem('adminToken') } catch { return null } },
+  set: v => { try { v == null ? sessionStorage.removeItem('adminToken') : sessionStorage.setItem('adminToken', v) } catch {} }
+}
 async function api(path, method = 'GET', data) {
   let r
   try {
@@ -18,28 +22,20 @@ async function api(path, method = 'GET', data) {
   if (!r.ok) throw new Error(j.error || 'server')
   return j
 }
-let telegramSdkPromise
-async function telegramLoginPopup(clientId, lang, nonce) {
-  if (!window.Telegram?.Login?.auth) {
-    if (!telegramSdkPromise) {
-      telegramSdkPromise = new Promise((resolve, reject) => {
-        const script = document.createElement('script')
-        script.src = 'https://oauth.telegram.org/js/telegram-login.js'
-        script.async = true
-        script.onload = () => window.Telegram?.Login?.auth ? resolve() : reject(new Error('telegram_unavailable'))
-        script.onerror = () => reject(new Error('telegram_unavailable'))
-        document.head.appendChild(script)
-      })
-    }
-    await telegramSdkPromise
-  }
-  return new Promise((resolve, reject) => {
-    window.Telegram.Login.auth({ client_id: Number(clientId), scope: ['profile'], lang, nonce }, result => {
-      if (result?.error) reject(new Error('telegram_cancelled'))
-      else if (typeof result?.id_token !== 'string') reject(new Error('telegram_invalid'))
-      else resolve(result.id_token)
+async function adminApi(path, method = 'GET', data, token = adminStore.get()) {
+  let r
+  try {
+    r = await fetch('/api' + path, {
+      method,
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (token || '') },
+      body: data && JSON.stringify(data)
     })
-  })
+  } catch {
+    throw new Error('api_unavailable')
+  }
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || 'server')
+  return j
 }
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10) }
 const Ctx = createContext()
@@ -54,7 +50,7 @@ function Header({ onLogout }) {
   </span></header>
 }
 
-function Landing({ onRegister, onLogin, onTelegram, telegramBusy, telegramError }) {
+function Landing({ onRegister, onLogin }) {
   const { t, lang, setLang, dark, setDark } = useApp()
   const [languageOpen, setLanguageOpen] = useState(false)
   return <main className="landing">
@@ -80,9 +76,7 @@ function Landing({ onRegister, onLogin, onTelegram, telegramBusy, telegramError 
       <div className="landing-cta">
         <button className="btn landing-primary" onClick={() => setLanguageOpen(true)}>{t('start')} <span>→</span></button>
         <div className="or-divider"><span>{t('or')}</span></div>
-        <button className="btn email-login" onClick={onLogin}><span>✉</span>{t('loginEmail')}</button>
-        <button type="button" className="btn telegram-login" disabled={telegramBusy} onClick={onTelegram}><span aria-hidden="true">➤</span>{telegramBusy ? t('loading') : t('telegramLogin')}</button>
-        {telegramError && <p className="error">{t(telegramError)}</p>}
+        <button className="btn phone-login" onClick={onLogin}><span>☎</span>{t('loginPhone')}</button>
         <p className="terms-note">{t('termsNote')}</p>
       </div>
     </section>
@@ -101,46 +95,102 @@ function Landing({ onRegister, onLogin, onTelegram, telegramBusy, telegramError 
 }
 
 function Auth({ onDone }) {
-  const { t, lang } = useApp()
-  const [mode, setMode] = useState(null), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [telegramBusy, setTelegramBusy] = useState(false)
+  const { t } = useApp()
+  const [mode, setMode] = useState(null), [firstName, setFirstName] = useState(''), [lastName, setLastName] = useState(''), [city, setCity] = useState(''), [otherCity, setOtherCity] = useState(''), [phone, setPhone] = useState(''), [password, setPassword] = useState(''), [confirmPassword, setConfirmPassword] = useState(''), [identifier, setIdentifier] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr('')
     try {
-      const r = await api('/' + mode, 'POST', { email, password })
-      store.set('token', r.token)
-      onDone()
-    } catch (x) { setErr(t(x.message)) }
-    setBusy(false)
-  }
-  async function signInWithTelegram() {
-    setTelegramBusy(true); setErr('')
-    try {
-      const { clientId } = await api('/auth/telegram/config')
-      const { nonce } = await api('/auth/telegram/nonce', 'POST', {})
-      const idToken = await telegramLoginPopup(clientId, lang, nonce)
-      const r = await api('/auth/telegram/login', 'POST', { idToken, nonce })
+      const payload = mode === 'register'
+        ? { firstName, lastName, city: city === 'other' ? otherCity : city, phone, password, confirmPassword }
+        : { identifier, password }
+      const r = await api('/' + mode, 'POST', payload)
       store.set('token', r.token)
       await onDone()
-    } catch (x) { setErr(t(x.message || 'telegram_invalid')) }
-    finally { setTelegramBusy(false) }
+    } catch (x) { setErr(t(x.message)) }
+    finally { setBusy(false) }
   }
-  if (!mode) return <Landing onRegister={() => setMode('register')} onLogin={() => setMode('login')} onTelegram={signInWithTelegram} telegramBusy={telegramBusy} telegramError={err} />
+  if (!mode) return <Landing onRegister={() => setMode('register')} onLogin={() => setMode('login')} />
   return <main className="auth-page">
     <header className="landing-header"><a className="brand" href="/"><img src="/favicon.png" alt="" />Caloriest AI</a><button type="button" className="link" onClick={() => setMode(null)}>← {t('back')}</button></header>
     <section className="auth-card">
       <span className="section-icon">{mode === 'register' ? '✦' : '✉'}</span>
       <h1>{t(mode)}</h1><p className="muted">{t(mode === 'register' ? 'registerHint' : 'loginHint')}</p>
       <form onSubmit={submit}>
-        <label>{t('emailLabel')}<input type="email" name="email" autoComplete="email" required placeholder="you@gmail.com" value={email} onChange={e => setEmail(e.target.value)} /></label>
-        <label>{t('passwordLabel')}<input type="password" name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength="6" placeholder={t('password')} value={password} onChange={e => setPassword(e.target.value)} /></label>
+        {mode === 'register' ? <>
+          <label>{t('firstName')}<input name="given-name" autoComplete="given-name" required maxLength="80" value={firstName} onChange={e => setFirstName(e.target.value)} /></label>
+          <label>{t('lastName')}<input name="family-name" autoComplete="family-name" required maxLength="80" value={lastName} onChange={e => setLastName(e.target.value)} /></label>
+          <label>{t('cityLabel')}<select required value={city} onChange={e => setCity(e.target.value)}>
+            <option value="">{t('selectCity')}</option>
+            {['Toshkent', 'Samarqand', 'Buxoro', 'Andijon', "Farg'ona", 'Namangan', 'Qarshi', 'Termiz', 'Nukus', 'Urganch', 'Jizzax', 'Guliston', 'Navoiy', "Qo'qon", "Marg'ilon"].map(name => <option key={name}>{name}</option>)}
+            <option value="other">{t('otherCity')}</option>
+          </select></label>
+          {city === 'other' && <label>{t('otherCity')}<input name="city" required maxLength="100" value={otherCity} onChange={e => setOtherCity(e.target.value)} /></label>}
+          <label>{t('phoneLabel')}<input type="tel" name="tel" autoComplete="tel" inputMode="tel" required maxLength="24" placeholder="+998 90 123 45 67" value={phone} onChange={e => setPhone(e.target.value)} /></label>
+        </> : <label>{t('phoneLoginLabel')}<input name="username" autoComplete="username" required maxLength="200" value={identifier} onChange={e => setIdentifier(e.target.value)} /></label>}
+        <label>{t('passwordLabel')}<input type="password" name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'register' ? 8 : 1} maxLength="200" placeholder={t(mode === 'register' ? 'passwordMin' : 'password')} value={password} onChange={e => setPassword(e.target.value)} /></label>
+        {mode === 'register' && <label>{t('confirmPassword')}<input type="password" name="confirm-password" autoComplete="new-password" required minLength="8" maxLength="200" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>}
+        {mode === 'register' && <p className="terms-note">{t('registrationDataNote')}</p>}
         {err && <p className="error">{err}</p>}
         <button className="btn landing-primary" disabled={busy}>{busy ? t('loading') : t(mode)} <span>→</span></button>
       </form>
-      <div className="or-divider"><span>{t('or')}</span></div>
-      <button type="button" className="btn telegram-login" disabled={busy || telegramBusy} onClick={signInWithTelegram}><span aria-hidden="true">➤</span>{telegramBusy ? t('loading') : t('telegramLogin')}</button>
       <p className="auth-switch">{t(mode === 'register' ? 'alreadyAccount' : 'noAccount')} <button type="button" className="link" onClick={() => { setMode(mode === 'register' ? 'login' : 'register'); setErr('') }}>{t(mode === 'register' ? 'login' : 'register')}</button></p>
-      <p className="terms-note">{t('providerlessAuth')}</p>
+      {mode === 'login' && <p className="terms-note">{t('legacyEmailHint')}</p>}
     </section>
+  </main>
+}
+
+function Admin() {
+  const { t, lang } = useApp()
+  const [token, setToken] = useState(adminStore.get()), [password, setPassword] = useState(''), [data, setData] = useState(null), [query, setQuery] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const clearSession = () => { adminStore.set(null); setToken(null); setData(null) }
+  const loadUsers = async currentToken => {
+    try { setData(await adminApi('/admin/users', 'GET', undefined, currentToken)); setErr('') }
+    catch (error) {
+      if (error.message === 'unauthorized') clearSession()
+      setErr(t(error.message))
+    }
+  }
+  useEffect(() => { if (token) loadUsers(token) }, [])
+  const login = async event => {
+    event.preventDefault(); setBusy(true); setErr('')
+    try {
+      const result = await adminApi('/admin/login', 'POST', { password }, '')
+      adminStore.set(result.token); setToken(result.token); setPassword('')
+      await loadUsers(result.token)
+    } catch (error) { setErr(t(error.message)) }
+    finally { setBusy(false) }
+  }
+  const logout = async () => {
+    try { await adminApi('/admin/logout', 'POST') }
+    catch (error) { if (error.message !== 'unauthorized') setErr(t(error.message)) }
+    clearSession()
+  }
+  const users = (data?.users || []).filter(user => [user.firstName, user.lastName, user.city, user.phone].join(' ').toLowerCase().includes(query.toLowerCase()))
+  const date = timestamp => timestamp ? new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(timestamp)) : t('unknown')
+  return <main className="admin-page">
+    <header className="admin-header"><a className="brand" href="/"><img src="/favicon.png" alt="" />Caloriest AI <span>ADMIN</span></a>
+      {token && <button className="btn ghost" onClick={logout}>{t('adminLogout')}</button>}
+    </header>
+    {!token ? <section className="admin-login auth-card">
+      <span className="section-icon">⌘</span><h1>{t('adminTitle')}</h1><p className="muted">{t('adminHint')}</p>
+      <form onSubmit={login}><label>{t('adminPassword')}<input type="password" autoComplete="current-password" required maxLength="200" value={password} onChange={e => setPassword(e.target.value)} /></label>
+        {err && <p className="error">{t(err)}</p>}<button className="btn landing-primary" disabled={busy}>{busy ? t('loading') : t('adminLogin')}</button>
+      </form>
+    </section> : <>
+      <div className="admin-title-row"><div><span className="eyebrow">{t('adminOverview')}</span><h1>{t('adminTitle')}</h1></div><button className="btn ghost" onClick={() => loadUsers(token)}>{t('refresh')}</button></div>
+      {err && <p className="error">{t(err)}</p>}
+      <section className="admin-stats">
+        <article className="admin-stat"><span>♙</span><small>{t('registeredUsers')}</small><strong>{data?.total ?? '—'}</strong></article>
+        <article className="admin-stat"><span>☎</span><small>{t('phoneAccounts')}</small><strong>{data?.phoneAccounts ?? '—'}</strong></article>
+      </section>
+      <section className="admin-users">
+        <div className="admin-users-heading"><div><h2>{t('userDirectory')}</h2><p className="muted small">{t('userDirectoryHint')}</p></div><input aria-label={t('searchUsers')} placeholder={t('searchUsers')} value={query} onChange={e => setQuery(e.target.value)} /></div>
+        <div className="admin-table-wrap"><table><thead><tr><th>{t('firstName')} / {t('lastName')}</th><th>{t('phoneLabel')}</th><th>{t('cityLabel')}</th><th>{t('registeredAt')}</th></tr></thead>
+          <tbody>{users.map(user => <tr key={user.id}><td>{[user.firstName, user.lastName].filter(Boolean).join(' ') || '—'}</td><td dir="ltr">{user.phone || '—'}</td><td>{user.city || '—'}</td><td>{date(user.createdAt)}</td></tr>)}
+            {!users.length && <tr><td className="admin-empty" colSpan="4">{t(query ? 'noSearchResults' : 'noUsers')}</td></tr>}</tbody>
+        </table></div>
+      </section>
+    </>}
   </main>
 }
 
@@ -435,7 +485,8 @@ export default function App() {
   const run = async fn => { try { setErr(''); await fn(); await load(); return true } catch (e) { e.message === 'unauthorized' ? drop() : setErr(dict.en[e.message] ? e.message : 'server'); return false } }
   const logout = async () => { await api('/logout', 'POST', {}).catch(() => {}); drop() }
   let view
-  if (!logged) view = <Auth onDone={load} />
+  if (window.location.pathname === '/admin') view = <Admin />
+  else if (!logged) view = <Auth onDone={load} />
   else if (!data) view = <main>{err ? <button className="btn" onClick={load}>{t(err)} ↻</button> : <p className="center">…</p>}</main>
   else if (!data.profile) view = <Onboarding onDone={load} logout={logout} />
   else {
