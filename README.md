@@ -27,6 +27,13 @@ Oddiy statik yoki PHP/FTP hosting va Lovable bu serverni ishga tushirmaydi.
 - Render'da doimiy disk ulang va `DB_PATH` ni disk ichidagi faylga sozlang; aks holda deployda akkauntlar va tarix yo'qolishi mumkin.
 - data.db faylini muntazam zaxiralang.
 
+### Vercel frontend + Render backend
+Vercel statik frontendni beradi, Render esa API va doimiy SQLite diskini ishlatadi. Loyihada `vercel.json` va `render.yaml` tayyor:
+1. GitHub repodan Render'da **New > Blueprint** tanlang va `render.yaml` ni qo'llang. Render so'raganda `GEMINI_API_KEY`, `SITE_URL` (`https://` bilan Vercel domeningiz) va `ADMIN_PASSWORD` ni kiriting. SQLite uchun `/var/data` diskini blueprint yaratadi.
+2. Render servisining URL manzilini oling, masalan `https://caloriest-ai-api.onrender.com`.
+3. Vercel Project **Settings > Environment Variables** ichida `API_ORIGIN` ni Render URL'iga teng qilib qo'ying (masalan, `https://caloriest-ai-api.onrender.com`) va Vercel'da qayta deploy qiling.
+4. Vercel build sozlamalarida `npm run build` va `dist` ishlatiladi; `vercel.json` `/api/*` so'rovlarini Render'ga yo'naltiradi. Domen Vercel'da qoladi, login va AI esa Render API orqali ishlaydi.
+
 ## SEO
 Google Search Console'ga domenni qo'shing va `/sitemap.xml` ni yuboring. 1-o'rin kafolatlanmaydi.
 
