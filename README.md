@@ -3,7 +3,7 @@
 Kerak: Node.js 22.13 yoki yangiroq.
 
 ## Kompyuterda ishga tushirish
-1. AI ovqat skaneri va reja tuzish uchun `.env` faylida `GEMINI_API_KEY` ni kiriting. Ro'yxatdan o'tishda ism, familiya, shahar, telefon va parol so'raladi; parol tasdiqlash uchun qayta kiritiladi va bazada faqat scrypt xeshi saqlanadi.
+1. AI ovqat skaneri va reja tuzish uchun `.env` faylida `GEMINI_API_KEY` ni kiriting. Ro'yxatdan o'tishda ism, telefon va parol so'raladi; parol tasdiqlash uchun qayta kiritiladi va bazada faqat scrypt xeshi saqlanadi.
    (Fayl bo'lmasa, `.env.example` dan nusxa olib, `.env` deb nomlang.)
    Admin panel parolini `ADMIN_PASSWORD` sifatida `.env` ga kiriting (kamida 8 belgi). Uni kodga yoki GitHub'ga joylamang; ommaviy saytda kuchli, taxmin qilish qiyin parol ishlating.
 2. `npm install`
@@ -18,21 +18,22 @@ Anketa maqsad vazni va muddatga qarab xavfsiz kaloriya o'zgarishini hisoblaydi. 
 Ilova ilk bor ruscha va qorong'i mavzuda ochiladi. Boshlash tugmasi 16 til tanlovini ochadi; tanlov qurilmada saqlanadi: o'zbek, rus, ingliz, turk, arab, xitoycha (soddalashtirilgan), qozoq, fransuz, nemis, portugalcha (Portugaliya va Braziliya), ispan, italyan, yapon, hind va koreys tillari. 13–17 yoshdagilar uchun maqsad tanlovi saqlanadi, lekin kaloriya maqsadi ataylab kamaytirilmaydi yoki oshirilmaydi; bolalar va o'smirlar ovqatlanishi bo'yicha shifokor bilan maslahatlashing.
 
 ## Internetga joylash (istalgan qurilmadan kirish uchun)
-Node server va doimiy disk kerak (VPS, yoki Render/Railway + disk/volume).
-Oddiy statik yoki PHP/FTP hosting va Lovable bu serverni ishga tushirmaydi.
+Login, ro'yxatdan o'tish va foydalanuvchi ma'lumotlari uchun Node.js server va doimiy disk kerak (VPS yoki Node.js hosting). Oddiy statik yoki PHP/FTP hostingning o'zi API va ma'lumotlar bazasini ishga tushirmaydi.
 - Build: `npm install && npm run build`; Start: `npm start`
-- O'zgaruvchilar: GEMINI_API_KEY, GEMINI_MODEL, ADMIN_PASSWORD (kamida 8 belgi),
-  SITE_URL (https://domeningiz), DB_PATH (doimiy diskda, masalan /data/data.db)
+- API server o'zgaruvchilari: GEMINI_API_KEY, GEMINI_MODEL, ADMIN_PASSWORD (kamida 8 belgi),
+  SITE_URL (https://domeningiz), DB_PATH (doimiy diskda, masalan /data/data.db), CORS_ORIGIN (frontend domeni)
+- Frontend va API alohida hostlarda bo'lsa, frontend build o'zgaruvchisi: VITE_API_URL (API domeni)
+- Bitta Node.js hostdan foydalanilsa, frontend va API bir domenda ishlaydi. Frontend statik hostda, API boshqa hostda bo'lsa, frontend buildidan oldin `VITE_API_URL` ni API domeniga, API serverda esa `CORS_ORIGIN` ni frontend domeniga sozlang. Masalan: `VITE_API_URL=https://api.example.com` va `CORS_ORIGIN=https://example.com`.
 - HTTPS shart (kamera va shagomer uchun).
-- Render'da doimiy disk ulang va `DB_PATH` ni disk ichidagi faylga sozlang; aks holda deployda akkauntlar va tarix yo'qolishi mumkin.
+- Hostingda doimiy disk ulang va `DB_PATH` ni disk ichidagi faylga sozlang; aks holda deployda akkauntlar va tarix yo'qolishi mumkin.
 - data.db faylini muntazam zaxiralang.
 
-### Vercel frontend + Render backend
-Vercel statik frontendni beradi, Render esa API va doimiy SQLite diskini ishlatadi. Loyihada `vercel.json` va `render.yaml` tayyor:
-1. GitHub repodan Render'da **New > Blueprint** tanlang va `render.yaml` ni qo'llang. Render so'raganda `GEMINI_API_KEY`, `SITE_URL` (`https://` bilan Vercel domeningiz) va `ADMIN_PASSWORD` ni kiriting. SQLite uchun `/var/data` diskini blueprint yaratadi.
-2. Render servisining URL manzilini oling, masalan `https://caloriest-ai-api.onrender.com`.
-3. Vercel Project **Settings > Environment Variables** ichida `API_ORIGIN` ni Render URL'iga teng qilib qo'ying (masalan, `https://caloriest-ai-api.onrender.com`) va Vercel'da qayta deploy qiling.
-4. Vercel build sozlamalarida `npm run build` va `dist` ishlatiladi; `vercel.json` `/api/*` so'rovlarini Render'ga yo'naltiradi. Domen Vercel'da qoladi, login va AI esa Render API orqali ishlaydi.
+### Har qanday frontend hosting + Node.js API
+Frontendni istalgan statik hostingga joylash mumkin, lekin login va ma'lumotlar bazasi uchun Node.js API alohida ishlashi shart:
+1. Node.js hostga repozitoriyani joylang; build `npm install && npm run build`, start `npm start` bo'lsin. Hostda Node.js 22.13+ va doimiy disk bo'lishi kerak.
+2. API hostda `DB_PATH`, `SITE_URL`, `ADMIN_PASSWORD`, `GEMINI_API_KEY` va `CORS_ORIGIN` ni sozlang. `CORS_ORIGIN` ga frontend domenini (masalan `https://example.com`) kiriting; bir nechta frontend domeni vergul bilan ajratiladi.
+3. API domenini olgach, frontend hostingda `VITE_API_URL` ni API manziliga (masalan `https://api.example.com`) sozlab, qayta build/deploy qiling.
+4. Frontend va API bitta Node.js hostda bo'lsa, `VITE_API_URL` bo'sh qoladi; alohida API host bo'lsa, uni build vaqtida belgilang.
 
 ## SEO
 Google Search Console'ga domenni qo'shing va `/sitemap.xml` ni yuboring. 1-o'rin kafolatlanmaydi.

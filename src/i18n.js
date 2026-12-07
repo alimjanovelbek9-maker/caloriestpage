@@ -135,7 +135,7 @@ vitaminsShort|ВИТАМИНЫ|VITAMIN|VITAMINS
 or|ИЛИ|YOKI|OR
 loginPhone|Войти по номеру телефона|Telefon raqami bilan kirish|Log in with phone
 termsNote|Продолжая, вы соглашаетесь с условиями использования.|Davom etish orqali foydalanish shartlariga rozilik bildirasiz.|By continuing, you agree to the terms of use.
-registerHint|Создайте аккаунт с именем, городом, телефоном и паролем.|Ism, shahar, telefon va parol bilan akkaunt yarating.|Create an account with your name, city, phone, and password.
+registerHint|Создайте аккаунт с именем, телефоном и паролем.|Ism, telefon va parol bilan akkaunt yarating.|Create an account with your name, phone, and password.
 loginHint|Войдите по номеру телефона и паролю.|Telefon raqami va parol bilan kiring.|Log in with your phone number and password.
 alreadyAccount|Уже есть аккаунт?|Akkauntingiz bormi?|Already have an account?
 noAccount|Ещё нет аккаунта?|Hali akkauntingiz yo'qmi?|Don't have an account yet?
@@ -147,7 +147,7 @@ otherCity|Другой город|Boshqa shahar|Other city
 phoneLabel|Номер телефона|Telefon raqami|Phone number
 phoneLoginLabel|Телефон или email старого аккаунта|Telefon yoki eski akkaunt emaili|Phone or legacy account email
 confirmPassword|Повторите пароль|Parolni qayta kiriting|Confirm password
-registrationDataNote|Имя, город и телефон будут сохранены для вашего аккаунта. Пароль хранится только в защищённом виде.|Ism, shahar va telefon akkauntingiz uchun saqlanadi. Parol faqat himoyalangan xesh ko'rinishida saqlanadi.|Your name, city, and phone are stored for your account. Your password is stored only as a secure hash.
+registrationDataNote|Имя и телефон будут сохранены для вашего аккаунта. Пароль хранится только в защищённом виде.|Ism va telefon akkauntingiz uchun saqlanadi. Parol faqat himoyalangan xesh ko'rinishida saqlanadi.|Your name and phone are stored for your account. Your password is stored only as a secure hash.
 passwordLabel|Пароль|Parol|Password
 legacyEmailHint|Старые аккаунты можно открыть, указав прежний email.|Eski akkauntga avvalgi emailingiz bilan kiring.|Existing accounts can still sign in using their previous email.
 adminTitle|Панель администратора|Admin paneli|Admin panel

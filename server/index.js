@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { recommendedTargetWeight, targets } from '../shared/nutrition.js'
 
 const { GEMINI_API_KEY = '', GEMINI_MODEL = 'gemini-3-flash-preview', PORT = 8787, DB_PATH = './data.db' } = process.env
+const CORS_ORIGINS = (process.env.CORS_ORIGIN || '*').split(',').map(origin => origin.trim()).filter(Boolean)
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || ''
 const ADMIN_PASSWORD_SALT = randomBytes(16)
 const ADMIN_PASSWORD_HASH = ADMIN_PASSWORD.length >= 8 ? scryptSync(ADMIN_PASSWORD, ADMIN_PASSWORD_SALT, 64) : null
@@ -168,7 +169,7 @@ async function api(req, path, url) {
       const city = String(b.city || '').trim(), phone = normalizePhone(b.phone)
       const pass = typeof b.password === 'string' ? b.password : ''
       const confirmPassword = typeof b.confirmPassword === 'string' ? b.confirmPassword : ''
-      if (!firstName || firstName.length > 80 || !lastName || lastName.length > 80 || !city || city.length > 100 ||
+      if (!firstName || firstName.length > 80 || lastName.length > 80 || city.length > 100 ||
         !phone || pass.length < 8 || pass.length > 200 || pass !== confirmPassword) throw fail(400, 'invalid')
       const salt = randomBytes(16).toString('hex')
       const r = db.prepare(`INSERT INTO users(email,salt,hash,first_name,last_name,city,phone,created_at,verified)
@@ -277,9 +278,23 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
 
 http.createServer(async (req, res) => {
-  const send = (status, type, data) => { res.writeHead(status, { 'content-type': type, 'x-content-type-options': 'nosniff' }); res.end(data) }
+  const send = (status, type, data) => {
+    const origin = req.headers.origin
+    const headers = { 'content-type': type, 'x-content-type-options': 'nosniff', vary: 'Origin' }
+    if (origin && (CORS_ORIGINS.includes('*') || CORS_ORIGINS.includes(origin))) {
+      headers['access-control-allow-origin'] = CORS_ORIGINS.includes('*') ? '*' : origin
+      if (req.method === 'OPTIONS') {
+        headers['access-control-allow-methods'] = 'GET, POST, PUT, DELETE, OPTIONS'
+        headers['access-control-allow-headers'] = 'Authorization, Content-Type'
+        headers['access-control-max-age'] = '86400'
+      }
+    }
+    res.writeHead(status, headers)
+    res.end(data)
+  }
   try {
     const url = new URL(req.url, 'http://x'), p = url.pathname
+    if (req.method === 'OPTIONS' && p.startsWith('/api/')) return send(204, 'text/plain', '')
     if (p.startsWith('/api/')) return send(200, 'application/json', JSON.stringify(await api(req, p.slice(4), url)))
     if (p === '/robots.txt') return send(200, 'text/plain', `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nSitemap: ${SITE}/sitemap.xml\n`)
     if (p === '/sitemap.xml') return send(200, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(PAGES).map(k => `<url><loc>${SITE}${k}</loc></url>`).join('')}</urlset>`)

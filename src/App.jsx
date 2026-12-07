@@ -3,6 +3,8 @@ import { dict, locales } from './i18n.js'
 import { recommendedTargetWeight, targets } from '../shared/nutrition.js'
 export { targets } from '../shared/nutrition.js'
 
+const API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '')
+
 const store = {
   get: k => { try { return localStorage.getItem(k) } catch { return null } },
   set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} }
@@ -14,7 +16,7 @@ const adminStore = {
 async function api(path, method = 'GET', data) {
   let r
   try {
-    r = await fetch('/api' + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (store.get('token') || '') }, body: data && JSON.stringify(data) })
+    r = await fetch(API_BASE + '/api' + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (store.get('token') || '') }, body: data && JSON.stringify(data) })
   } catch {
     throw new Error('api_unavailable')
   }
@@ -25,7 +27,7 @@ async function api(path, method = 'GET', data) {
 async function adminApi(path, method = 'GET', data, token = adminStore.get()) {
   let r
   try {
-    r = await fetch('/api' + path, {
+    r = await fetch(API_BASE + '/api' + path, {
       method,
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (token || '') },
       body: data && JSON.stringify(data)
@@ -96,12 +98,12 @@ function Landing({ onRegister, onLogin }) {
 
 function Auth({ onDone }) {
   const { t } = useApp()
-  const [mode, setMode] = useState(null), [firstName, setFirstName] = useState(''), [lastName, setLastName] = useState(''), [city, setCity] = useState(''), [otherCity, setOtherCity] = useState(''), [phone, setPhone] = useState(''), [password, setPassword] = useState(''), [confirmPassword, setConfirmPassword] = useState(''), [identifier, setIdentifier] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState(null), [firstName, setFirstName] = useState(''), [phone, setPhone] = useState(''), [password, setPassword] = useState(''), [confirmPassword, setConfirmPassword] = useState(''), [identifier, setIdentifier] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr('')
     try {
       const payload = mode === 'register'
-        ? { firstName, lastName, city: city === 'other' ? otherCity : city, phone, password, confirmPassword }
+        ? { firstName, phone, password, confirmPassword }
         : { identifier, password }
       const r = await api('/' + mode, 'POST', payload)
       store.set('token', r.token)
@@ -118,13 +120,6 @@ function Auth({ onDone }) {
       <form onSubmit={submit}>
         {mode === 'register' ? <>
           <label>{t('firstName')}<input name="given-name" autoComplete="given-name" required maxLength="80" value={firstName} onChange={e => setFirstName(e.target.value)} /></label>
-          <label>{t('lastName')}<input name="family-name" autoComplete="family-name" required maxLength="80" value={lastName} onChange={e => setLastName(e.target.value)} /></label>
-          <label>{t('cityLabel')}<select required value={city} onChange={e => setCity(e.target.value)}>
-            <option value="">{t('selectCity')}</option>
-            {['Toshkent', 'Samarqand', 'Buxoro', 'Andijon', "Farg'ona", 'Namangan', 'Qarshi', 'Termiz', 'Nukus', 'Urganch', 'Jizzax', 'Guliston', 'Navoiy', "Qo'qon", "Marg'ilon"].map(name => <option key={name}>{name}</option>)}
-            <option value="other">{t('otherCity')}</option>
-          </select></label>
-          {city === 'other' && <label>{t('otherCity')}<input name="city" required maxLength="100" value={otherCity} onChange={e => setOtherCity(e.target.value)} /></label>}
           <label>{t('phoneLabel')}<input type="tel" name="tel" autoComplete="tel" inputMode="tel" required maxLength="24" placeholder="+998 90 123 45 67" value={phone} onChange={e => setPhone(e.target.value)} /></label>
         </> : <label>{t('phoneLoginLabel')}<input name="username" autoComplete="username" required maxLength="200" value={identifier} onChange={e => setIdentifier(e.target.value)} /></label>}
         <label>{t('passwordLabel')}<input type="password" name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'register' ? 8 : 1} maxLength="200" placeholder={t(mode === 'register' ? 'passwordMin' : 'password')} value={password} onChange={e => setPassword(e.target.value)} /></label>
