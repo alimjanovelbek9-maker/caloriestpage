@@ -3,14 +3,14 @@
 Kerak: Node.js 22.13 yoki yangiroq.
 
 ## Kompyuterda ishga tushirish
-1. AI ovqat skaneri va reja tuzish uchun `.env` faylida `GEMINI_API_KEY` ni kiriting. Ro'yxatdan o'tishda ism, telefon va parol so'raladi; parol tasdiqlash uchun qayta kiritiladi va bazada faqat scrypt xeshi saqlanadi.
+1. AI ovqat skaneri va reja tuzish uchun `.env` faylida `GEMINI_API_KEY` ni kiriting. Ro'yxatdan o'tishda ism, familiya, email, telefon, davlat va parol so'raladi; parol bazada faqat scrypt xeshi ko'rinishida saqlanadi.
    (Fayl bo'lmasa, `.env.example` dan nusxa olib, `.env` deb nomlang.)
    Admin panel parolini `ADMIN_PASSWORD` sifatida `.env` ga kiriting (kamida 8 belgi). Uni kodga yoki GitHub'ga joylamang; ommaviy saytda kuchli, taxmin qilish qiyin parol ishlating.
 2. `npm install`
 3. `npm run dev` starts both the React app and API -> http://localhost:5173
 4. For production mode: `npm run build`, then `npm start` -> http://localhost:8787
 
-Admin panel `/admin` manzilida. U ro'yxatdan o'tgan foydalanuvchilarning ism-familiyasi, telefoni, shahri va sanasini ko'rsatadi. Foydalanuvchi parollari ham, ularning xeshlari ham admin panelda ko'rsatilmaydi.
+Admin panel `/admin` manzilida. U ro'yxatdan o'tgan foydalanuvchilarning ism-familiyasi, emaili, telefoni, davlati va sanasini ko'rsatadi. Foydalanuvchi parollari ham, ularning xeshlari ham admin panelda ko'rsatilmaydi.
 
 `npm run dev:server` can still be used separately when needed.
 After changing `GEMINI_API_KEY` or `GEMINI_MODEL`, restart the API server. Food-scan and calorie targets are estimates; review scan results before saving. The supplied Android package is downloadable at `/caloriest-ai.apk`.

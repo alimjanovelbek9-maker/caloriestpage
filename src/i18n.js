@@ -71,8 +71,8 @@ manual|Добавить вручную|Qo'lda qo'shish|Add manually
 nosensor|Датчик движения недоступен.|Harakat datchigi mavjud emas.|Motion sensor unavailable.
 generate|Создать план с ИИ|AI bilan reja tuzish|Generate AI plan
 logout|Выйти|Chiqish|Log out
-exists|Этот телефон уже зарегистрирован.|Bu telefon raqami ro'yxatdan o'tgan.|This phone number is already registered.
-wrong|Неверный телефон/email или пароль.|Telefon/email yoki parol xato.|Wrong phone/email or password.
+exists|Этот email или телефон уже зарегистрирован.|Bu email yoki telefon raqami ro'yxatdan o'tgan.|This email or phone number is already registered.
+wrong|Неверный email/телефон или пароль.|Email/telefon yoki parol xato.|Wrong email/phone or password.
 invalid|Проверьте поля и совпадение паролей.|Maydonlarni va parollar mosligini tekshiring.|Check the fields and make sure the passwords match.
 no_key|Добавьте GEMINI_API_KEY в .env и перезапустите сервер.|.env fayliga GEMINI_API_KEY qo'shing va serverni qayta ishga tushiring.|Set GEMINI_API_KEY in .env and restart the API server.
 ai_error|ИИ вернул некорректный результат. Повторите попытку; если ошибка сохраняется, проверьте настройки Gemini.|AI noto'g'ri javob qaytardi. Qayta urinib ko'ring; xato davom etsa, Gemini sozlamalarini tekshiring.|AI returned an invalid result. Retry; if it persists, check the Gemini configuration.
@@ -82,7 +82,7 @@ bad_image|Выберите фото в формате JPG, PNG или WebP.|JPG,
 image_read_error|Не удалось прочитать фото. Попробуйте другое изображение.|Rasmni o'qib bo'lmadi. Boshqa rasmni tanlang.|Could not read the photo. Try a different image.
 too_large|Фото слишком большое. Выберите другое изображение.|Rasm juda katta. Boshqa rasmni tanlang.|The image is too large. Choose a smaller one.
 too_many|Слишком много попыток, подождите.|Urinishlar ko'p, biroz kuting.|Too many attempts, please wait.
-api_unavailable|Не удалось подключиться к серверу.|Serverga ulanib bo'lmadi.|Could not connect to the server.
+api_unavailable|Сервер API недоступен. Проверьте размещение backend и настройки VITE_API_URL.|API server mavjud emas. Backend hostingi va VITE_API_URL sozlamasini tekshiring.|API server is unavailable. Check the backend deployment and VITE_API_URL setting.
 server|Что-то пошло не так.|Nimadir xato ketdi.|Something went wrong.`
 rows += `
 loading|Загрузка...|Yuklanmoqda...|Loading...`
@@ -133,10 +133,10 @@ ai_unavailable|Не удалось подключиться к Gemini. Пров�
 aiNutrition|ИИ-питание|AI ovqatlanish|AI Nutrition
 vitaminsShort|ВИТАМИНЫ|VITAMIN|VITAMINS
 or|ИЛИ|YOKI|OR
-loginPhone|Войти по номеру телефона|Telefon raqami bilan kirish|Log in with phone
+loginPhone|Войти|Kirish|Log in
 termsNote|Продолжая, вы соглашаетесь с условиями использования.|Davom etish orqali foydalanish shartlariga rozilik bildirasiz.|By continuing, you agree to the terms of use.
-registerHint|Создайте аккаунт с именем, телефоном и паролем.|Ism, telefon va parol bilan akkaunt yarating.|Create an account with your name, phone, and password.
-loginHint|Войдите по номеру телефона и паролю.|Telefon raqami va parol bilan kiring.|Log in with your phone number and password.
+registerHint|Создайте аккаунт, указав имя, фамилию, email, телефон и страну.|Ism, familiya, email, telefon va davlatni kiriting.|Create an account with your name, surname, email, phone, and country.
+loginHint|Войдите по email или телефону и паролю.|Email yoki telefon va parol bilan kiring.|Log in with your email or phone and password.
 alreadyAccount|Уже есть аккаунт?|Akkauntingiz bormi?|Already have an account?
 noAccount|Ещё нет аккаунта?|Hali akkauntingiz yo'qmi?|Don't have an account yet?
 firstName|Имя|Ism|First name
@@ -145,9 +145,12 @@ cityLabel|Город|Shahar|City
 selectCity|Выберите город|Shaharni tanlang|Choose a city
 otherCity|Другой город|Boshqa shahar|Other city
 phoneLabel|Номер телефона|Telefon raqami|Phone number
-phoneLoginLabel|Телефон или email старого аккаунта|Telefon yoki eski akkaunt emaili|Phone or legacy account email
+phoneLoginLabel|Email или телефон|Email yoki telefon|Email or phone
+emailOrPhone|Email или телефон|Email yoki telefon|Email or phone
+emailLabel|Электронная почта|Email|Email
+countryLabel|Страна|Davlat|Country
 confirmPassword|Повторите пароль|Parolni qayta kiriting|Confirm password
-registrationDataNote|Имя и телефон будут сохранены для вашего аккаунта. Пароль хранится только в защищённом виде.|Ism va telefon akkauntingiz uchun saqlanadi. Parol faqat himoyalangan xesh ko'rinishida saqlanadi.|Your name and phone are stored for your account. Your password is stored only as a secure hash.
+registrationDataNote|Ваши имя, email, телефон и страна сохраняются для аккаунта. Пароль хранится только в защищённом виде.|Ism, email, telefon va davlatingiz akkaunt uchun saqlanadi. Parol himoyalangan xesh ko'rinishida saqlanadi.|Your name, email, phone, and country are saved to your account. Your password is stored as a secure hash.
 passwordLabel|Пароль|Parol|Password
 legacyEmailHint|Старые аккаунты можно открыть, указав прежний email.|Eski akkauntga avvalgi emailingiz bilan kiring.|Existing accounts can still sign in using their previous email.
 adminTitle|Панель администратора|Admin paneli|Admin panel
@@ -160,7 +163,7 @@ registeredUsers|Всего аккаунтов|Jami akkauntlar|Total accounts
 phoneAccounts|Аккаунты с телефоном|Telefonli akkauntlar|Phone accounts
 userDirectory|Пользователи|Foydalanuvchilar|Users
 userDirectoryHint|Пароли и их хеши здесь не отображаются.|Parollar va ularning xeshlari bu yerda ko'rsatilmaydi.|Passwords and password hashes are never shown here.
-searchUsers|Поиск по имени, телефону или городу|Ism, telefon yoki shahar bo'yicha qidirish|Search by name, phone, or city
+searchUsers|Поиск по имени, email или телефону|Ism, email yoki telefon bo'yicha qidirish|Search by name, email, or phone
 registeredAt|Дата регистрации|Ro'yxatdan o'tgan sana|Registered
 unknown|Не указано|Ko'rsatilmagan|Not available
 noUsers|Пользователей пока нет.|Hozircha foydalanuvchilar yo'q.|No users yet.

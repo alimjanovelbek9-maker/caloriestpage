@@ -20,7 +20,8 @@ async function api(path, method = 'GET', data) {
   } catch {
     throw new Error('api_unavailable')
   }
-  const j = await r.json().catch(() => ({}))
+  let j
+  try { j = await r.json() } catch { throw new Error('api_unavailable') }
   if (!r.ok) throw new Error(j.error || 'server')
   return j
 }
@@ -35,7 +36,8 @@ async function adminApi(path, method = 'GET', data, token = adminStore.get()) {
   } catch {
     throw new Error('api_unavailable')
   }
-  const j = await r.json().catch(() => ({}))
+  let j
+  try { j = await r.json() } catch { throw new Error('api_unavailable') }
   if (!r.ok) throw new Error(j.error || 'server')
   return j
 }
@@ -78,7 +80,7 @@ function Landing({ onRegister, onLogin }) {
       <div className="landing-cta">
         <button className="btn landing-primary" onClick={() => setLanguageOpen(true)}>{t('start')} <span>→</span></button>
         <div className="or-divider"><span>{t('or')}</span></div>
-        <button className="btn phone-login" onClick={onLogin}><span>☎</span>{t('loginPhone')}</button>
+        <button className="btn phone-login" onClick={onLogin}><span>☎</span>{t('login')}</button>
         <p className="terms-note">{t('termsNote')}</p>
       </div>
     </section>
@@ -98,14 +100,15 @@ function Landing({ onRegister, onLogin }) {
 
 function Auth({ onDone }) {
   const { t } = useApp()
-  const [mode, setMode] = useState(null), [firstName, setFirstName] = useState(''), [phone, setPhone] = useState(''), [password, setPassword] = useState(''), [confirmPassword, setConfirmPassword] = useState(''), [identifier, setIdentifier] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState(null), [firstName, setFirstName] = useState(''), [lastName, setLastName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState(''), [country, setCountry] = useState(''), [password, setPassword] = useState(''), [identifier, setIdentifier] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr('')
     try {
       const payload = mode === 'register'
-        ? { firstName, phone, password, confirmPassword }
+        ? { firstName, lastName, email, phone, country, password }
         : { identifier, password }
       const r = await api('/' + mode, 'POST', payload)
+      if (typeof r.token !== 'string' || !r.token) throw new Error('server')
       store.set('token', r.token)
       await onDone()
     } catch (x) { setErr(t(x.message)) }
@@ -120,10 +123,12 @@ function Auth({ onDone }) {
       <form onSubmit={submit}>
         {mode === 'register' ? <>
           <label>{t('firstName')}<input name="given-name" autoComplete="given-name" required maxLength="80" value={firstName} onChange={e => setFirstName(e.target.value)} /></label>
+          <label>{t('lastName')}<input name="family-name" autoComplete="family-name" required maxLength="80" value={lastName} onChange={e => setLastName(e.target.value)} /></label>
+          <label>{t('emailLabel')}<input type="email" name="email" autoComplete="email" required maxLength="254" value={email} onChange={e => setEmail(e.target.value)} /></label>
           <label>{t('phoneLabel')}<input type="tel" name="tel" autoComplete="tel" inputMode="tel" required maxLength="24" placeholder="+998 90 123 45 67" value={phone} onChange={e => setPhone(e.target.value)} /></label>
-        </> : <label>{t('phoneLoginLabel')}<input name="username" autoComplete="username" required maxLength="200" value={identifier} onChange={e => setIdentifier(e.target.value)} /></label>}
+          <label>{t('countryLabel')}<input name="country" autoComplete="country-name" required maxLength="80" value={country} onChange={e => setCountry(e.target.value)} /></label>
+        </> : <label>{t('emailOrPhone')}<input name="username" autoComplete="username" required maxLength="254" value={identifier} onChange={e => setIdentifier(e.target.value)} /></label>}
         <label>{t('passwordLabel')}<input type="password" name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'register' ? 8 : 1} maxLength="200" placeholder={t(mode === 'register' ? 'passwordMin' : 'password')} value={password} onChange={e => setPassword(e.target.value)} /></label>
-        {mode === 'register' && <label>{t('confirmPassword')}<input type="password" name="confirm-password" autoComplete="new-password" required minLength="8" maxLength="200" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>}
         {mode === 'register' && <p className="terms-note">{t('registrationDataNote')}</p>}
         {err && <p className="error">{err}</p>}
         <button className="btn landing-primary" disabled={busy}>{busy ? t('loading') : t(mode)} <span>→</span></button>
@@ -160,7 +165,7 @@ function Admin() {
     catch (error) { if (error.message !== 'unauthorized') setErr(t(error.message)) }
     clearSession()
   }
-  const users = (data?.users || []).filter(user => [user.firstName, user.lastName, user.city, user.phone].join(' ').toLowerCase().includes(query.toLowerCase()))
+  const users = (data?.users || []).filter(user => [user.firstName, user.lastName, user.email, user.phone, user.country].join(' ').toLowerCase().includes(query.toLowerCase()))
   const date = timestamp => timestamp ? new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(timestamp)) : t('unknown')
   return <main className="admin-page">
     <header className="admin-header"><a className="brand" href="/"><img src="/favicon.png" alt="" />Caloriest AI <span>ADMIN</span></a>
@@ -180,9 +185,9 @@ function Admin() {
       </section>
       <section className="admin-users">
         <div className="admin-users-heading"><div><h2>{t('userDirectory')}</h2><p className="muted small">{t('userDirectoryHint')}</p></div><input aria-label={t('searchUsers')} placeholder={t('searchUsers')} value={query} onChange={e => setQuery(e.target.value)} /></div>
-        <div className="admin-table-wrap"><table><thead><tr><th>{t('firstName')} / {t('lastName')}</th><th>{t('phoneLabel')}</th><th>{t('cityLabel')}</th><th>{t('registeredAt')}</th></tr></thead>
-          <tbody>{users.map(user => <tr key={user.id}><td>{[user.firstName, user.lastName].filter(Boolean).join(' ') || '—'}</td><td dir="ltr">{user.phone || '—'}</td><td>{user.city || '—'}</td><td>{date(user.createdAt)}</td></tr>)}
-            {!users.length && <tr><td className="admin-empty" colSpan="4">{t(query ? 'noSearchResults' : 'noUsers')}</td></tr>}</tbody>
+        <div className="admin-table-wrap"><table><thead><tr><th>{t('firstName')} / {t('lastName')}</th><th>{t('emailLabel')}</th><th>{t('phoneLabel')}</th><th>{t('countryLabel')}</th><th>{t('registeredAt')}</th></tr></thead>
+          <tbody>{users.map(user => <tr key={user.id}><td>{[user.firstName, user.lastName].filter(Boolean).join(' ') || '—'}</td><td dir="ltr">{user.email || '—'}</td><td dir="ltr">{user.phone || '—'}</td><td>{user.country || user.city || '—'}</td><td>{date(user.createdAt)}</td></tr>)}
+            {!users.length && <tr><td className="admin-empty" colSpan="5">{t(query ? 'noSearchResults' : 'noUsers')}</td></tr>}</tbody>
         </table></div>
       </section>
     </>}

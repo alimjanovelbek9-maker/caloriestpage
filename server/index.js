@@ -27,6 +27,7 @@ for (const [name, definition] of [
   ['first_name', 'TEXT'],
   ['last_name', 'TEXT'],
   ['city', 'TEXT'],
+  ['country', 'TEXT'],
   ['phone', 'TEXT'],
   ['created_at', 'INTEGER']
 ]) {
@@ -116,6 +117,7 @@ function normalizePhone(value) {
   else if (/^\d{8,15}$/.test(phone)) phone = '+' + phone
   return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : ''
 }
+const isEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)
 function cleanFood(f) {
   return {
     name: str(f.name), grams: Math.round(num(f.grams, 1, 5000)), kcal: Math.round(num(f.kcal, 0, 10000)),
@@ -148,7 +150,7 @@ async function api(req, path, url) {
     adminAuth(req)
     const total = db.prepare('SELECT COUNT(*) AS count FROM users').get().count
     const phoneAccounts = db.prepare("SELECT COUNT(*) AS count FROM users WHERE phone IS NOT NULL AND phone != ''").get().count
-    const users = db.prepare('SELECT id,first_name,last_name,city,phone,display_name,created_at FROM users ORDER BY id DESC').all()
+    const users = db.prepare('SELECT id,email,first_name,last_name,city,country,phone,display_name,created_at FROM users ORDER BY id DESC').all()
     return {
       total,
       phoneAccounts,
@@ -156,6 +158,8 @@ async function api(req, path, url) {
         id: user.id,
         firstName: user.first_name || user.display_name || '',
         lastName: user.last_name || '',
+        email: user.email || '',
+        country: user.country || user.city || '',
         city: user.city || '',
         phone: user.phone || '',
         createdAt: user.created_at
@@ -166,15 +170,16 @@ async function api(req, path, url) {
     limit('auth' + ip, 20, 6e5)
     if (path === '/register') {
       const firstName = String(b.firstName || '').trim(), lastName = String(b.lastName || '').trim()
-      const city = String(b.city || '').trim(), phone = normalizePhone(b.phone)
+      const email = String(b.email || '').trim().toLowerCase(), country = String(b.country || '').trim()
+      const phone = normalizePhone(b.phone)
       const pass = typeof b.password === 'string' ? b.password : ''
-      const confirmPassword = typeof b.confirmPassword === 'string' ? b.confirmPassword : ''
-      if (!firstName || firstName.length > 80 || lastName.length > 80 || city.length > 100 ||
-        !phone || pass.length < 8 || pass.length > 200 || pass !== confirmPassword) throw fail(400, 'invalid')
+      if (!firstName || firstName.length > 80 || !lastName || lastName.length > 80 ||
+        !isEmail(email) || email.length > 254 || !country || country.length > 80 ||
+        !phone || pass.length < 8 || pass.length > 200) throw fail(400, 'invalid')
       const salt = randomBytes(16).toString('hex')
-      const r = db.prepare(`INSERT INTO users(email,salt,hash,first_name,last_name,city,phone,created_at,verified)
-        VALUES(NULL,?,?,?,?,?,?,?,1) ON CONFLICT(phone) DO NOTHING RETURNING id`).get(
-        salt, scryptSync(pass, salt, 64).toString('hex'), firstName, lastName, city, phone, Date.now()
+      const r = db.prepare(`INSERT INTO users(email,salt,hash,first_name,last_name,country,phone,created_at,verified)
+        VALUES(?,?,?,?,?,?,?, ?,1) ON CONFLICT DO NOTHING RETURNING id`).get(
+        email, salt, scryptSync(pass, salt, 64).toString('hex'), firstName, lastName, country, phone, Date.now()
       )
       if (!r) throw fail(409, 'exists')
       return newSession(Number(r.id))
@@ -183,7 +188,7 @@ async function api(req, path, url) {
     const email = identifier.includes('@') ? identifier.toLowerCase() : ''
     const phone = email ? '' : normalizePhone(identifier)
     const pass = typeof b.password === 'string' ? b.password : ''
-    if ((!email && !phone) || pass.length < 1 || pass.length > 200) throw fail(400, 'invalid')
+    if ((!email && !phone) || (email && !isEmail(email)) || pass.length < 1 || pass.length > 200) throw fail(400, 'invalid')
     const u = email
       ? db.prepare('SELECT * FROM users WHERE email=?').get(email)
       : db.prepare('SELECT * FROM users WHERE phone=?').get(phone)
@@ -203,6 +208,7 @@ async function api(req, path, url) {
       email: u.email,
       name: [u.first_name, u.last_name].filter(Boolean).join(' ') || u.display_name,
       phone: u.phone,
+      country: u.country,
       city: u.city,
       profile,
       plan: u.plan ? JSON.parse(u.plan) : null,
